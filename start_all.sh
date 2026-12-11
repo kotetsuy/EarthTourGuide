@@ -5,7 +5,7 @@
 # 起動順:
 #   1. VOICEVOX (docker)              :50021
 #   2. llama-server (qwen3.6)         :9931
-#   3. ttllm (WhisperX ↔ llama)       :8001  → /warmup 叩く
+#   3. ttllm (音声認識 ↔ llama)       :8001  → /warmup 叩く
 #   4. earth-bridge (フレーム中継)    :8002
 #   5. earth-controller (Earth 操作 + screencast)   ← bridge にフレーム供給
 #   6. three-vrm (VRM + ライブ背景)   :8000
@@ -40,7 +40,7 @@ LLAMA_NGL="99"
 LLAMA_PARALLEL="2"
 
 VOICEVOX_CONTAINER="voicevox_engine"
-VOICEVOX_IMAGE="voicevox/voicevox_engine:cpu-ubuntu20.04-latest"
+VOICEVOX_IMAGE="voicevox/voicevox_engine:cpu-ubuntu24.04-0.26.0"
 
 TTLLM_DIR="${ROOT}/ttllm"
 THREE_VRM_DIR="${ROOT}/three-vrm"
@@ -146,7 +146,7 @@ elif docker ps -a --format '{{.Names}}' | grep -qx "$VOICEVOX_CONTAINER"; then
 else
     log "  コンテナが無いので新規作成します"
     docker run -d --name "$VOICEVOX_CONTAINER" --restart unless-stopped \
-        -p 50021:50021 "$VOICEVOX_IMAGE" >/dev/null
+        -p 50021:50021 -v voicevox_engine_data_20261026:/home/user/.local/share/voicevox-engine "$VOICEVOX_IMAGE" --host 0.0.0.0 >/dev/null
 fi
 
 tmux new-session -d -s "$SESSION" -n voicevox \
@@ -163,7 +163,7 @@ wait_http "llama-server" "http://${LLAMA_HOST}:${LLAMA_PORT}/health" 600
 new_window "ttllm" "cd ${TTLLM_DIR} && ./run.sh"
 wait_http "ttllm" "http://localhost:8001/health" 60
 
-log "WhisperX を warmup ..."
+log "音声認識モデルを warmup ..."
 if curl -sf -X POST -m 300 http://localhost:8001/warmup -o /dev/null; then
     log "  warmup 完了"
 else
@@ -202,8 +202,9 @@ wait_http "tour" "http://localhost:8003/health" 30
 # ---- 8. Chrome ----------------------------------------------------------
 if command -v google-chrome >/dev/null; then
     log "Chrome で ${BROWSER_URL} を開きます"
-    google-chrome --new-window "$BROWSER_URL" >/dev/null 2>&1 &
-    disown
+    # 起動元のシェルが終了しても、表示用 Chrome を tmux セッションで維持する。
+    printf -v BROWSER_CMD 'DISPLAY=%q google-chrome --new-window %q' "$DISPLAY" "$BROWSER_URL"
+    new_window "browser" "$BROWSER_CMD"
 else
     warn "Chrome 起動はスキップ。手動で ${BROWSER_URL} を開いてください"
 fi

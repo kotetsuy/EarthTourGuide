@@ -33,7 +33,7 @@ Tour progression (orchestrator):
 
 Voice dialogue (reused from AIassistant, 🎤 interrupt):
    Browser 🎤 → three-vrm /voice_chat_speak_stream
-            → ttllm(8001): WhisperX (STT) + llama-server(9931, Qwen3.6)
+            → ttllm(8001): Kanaria (STT) + llama-server(9931, Qwen4)
             → split at sentence boundaries → VOICEVOX(50021) → WS push audio+visemes
             └─ on transcript, if it carries a "go/guide" intent:
                ttllm /chat extracts the place → earth-bridge /control flyto
@@ -45,8 +45,8 @@ Voice dialogue (reused from AIassistant, 🎤 interrupt):
 | Service | Port | Role | Form |
 | --- | --- | --- | --- |
 | VOICEVOX Engine | 50021 | TTS (CPU) | symlink |
-| llama-server | 9931 | Qwen3.6 inference (MTP) | symlink (bin) |
-| ttllm | 8001 | WhisperX (STT) + llama bridge (FastAPI) | symlink |
+| llama-server | 9931 | Qwen4 inference | symlink (bin) |
+| ttllm | 8001 | Kanaria (STT) + llama bridge (FastAPI) | symlink |
 | three-vrm | 8000 | VRM viewer + speech delivery (aiohttp) | **copy** |
 | earth-bridge | 8002 | Earth frame relay hub (aiohttp WS) | new |
 | earth-controller | — | Earth control + CDP screencast (Playwright) | new |
@@ -65,20 +65,17 @@ EarthTourGuide/
 ├─ ttllm/              symlink → ../AIassistant/ttllm
 ├─ voicevox/           symlink → ../AIassistant/voicevox
 ├─ whisperX-rocm/      symlink → ../AIassistant/whisperX-rocm
-├─ qwen3.6/            symlink → ../AIassistant/qwen3.6
 └─ llama.cpp/          symlink → ../AIassistant/llama.cpp
 ```
 
-- **Reused-as-is assets** (ttllm / voicevox / whisperX-rocm / qwen3.6 /
+- **Reused-as-is assets** (ttllm / voicevox / whisperX-rocm /
   llama.cpp) are **relative symlinks** to `../AIassistant/`. Fixing the pipeline
   in AIassistant propagates automatically — no double maintenance.
 - **three-vrm is copied** because it gets the background change (static image
   rotation → live Earth feed), so it's tracked as a diff, not a symlink.
 - `three-vrm/server.py` reads the VRM model from `~/AIassistant/vroid` and
   background images from `~/AIzunda/images` (still works after copying).
-- `whisperX-rocm` is a two-hop symlink: `../AIassistant/whisperX-rocm` →
-  `~/whisperx/whisperX-rocm`. The venv there (`.venv`, python 3.12) is what `ttllm/run.sh`
-  uses by default, and `start_all.sh` prefers the same python for three-vrm.
+- Kanaria v1.0 runs in `ttllm/.venv`. The WhisperX environment is an optional Python fallback for three-vrm.
 
 ---
 
@@ -359,10 +356,10 @@ so a 🎤 question naturally interrupts a running tour.
   (`TTLLM_VENV` (default: `ttllm/.venv`) → `WHISPERX_VENV`
   (default: `~/whisperx/whisperX-rocm/.venv`) → `earth-controller/.venv` → `python3`) and dies early if
   none does.
-- WhisperX is **unstable past 60 s** of audio on ROCm (VAD caps at 55 s).
+- Kanaria transcribes each complete utterance. Check `stt.device` in `/health` after startup.
 - VOICEVOX runs on **CPU** (GPU is taken by LLM/STT); long replies are TTS-bound.
 - Chrome's AudioContext needs a first click (user gesture).
-- Qwen3 "thinking" is always OFF through ttllm.
+- Qwen4 "thinking" is always OFF through ttllm.
 - earth-controller needs a `DISPLAY` (**headed** Chrome).
 - Paths use `$USER` / `expanduser("~/...")`; don't add hardcoded paths.
 

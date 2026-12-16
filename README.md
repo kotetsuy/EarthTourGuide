@@ -44,8 +44,8 @@ git clone https://github.com/kotetsuy/AIassistant.git
 cd AIassistant
 # Follow AIassistant's README to provide:
 #   - a built llama.cpp (~/llama.cpp/build/bin/llama-server)
-#   - the Qwen3.6 GGUF model (qwen3.6/)
-#   - ttllm deps, VOICEVOX (docker), whisperX-rocm, VRM model (vroid/koteko.vrm)
+#   - the Qwen4 GGUF model (~/qwen4/, 3 shards)
+#   - ttllm deps, VOICEVOX (docker), Kanaria v1.0, VRM model (vroid/koteko.vrm)
 ```
 
 When `./start_all.sh` works inside AIassistant on its own, you're ready.
@@ -55,7 +55,7 @@ When `./start_all.sh` works inside AIassistant on its own, you're ready.
 >   `torch==2.8.0+rocm7.12.0` / `torchaudio==2.8.0a0+rocm7.12.0`. The generic
 >   `whl-multi-arch` build fails at runtime with `hipErrorInvalidImage` on every GPU op.
 >   Pin **torchaudio to < 2.9** (pyannote uses `torchaudio.info` / `AudioMetaData`).
-> - STT uses the shared NeMo / WhisperX environment at `ttllm/.venv`; override with `TTLLM_VENV`.
+> - Japanese ASR uses Kanaria v1.0 in AIassistant’s shared `ttllm/.venv`. Run AIassistant’s `ttllm/install.sh` to download the model. Set `KANARIA_MIGRAPHX_LIB` if MIGraphX is outside `/opt/rocm/extras-10/lib`.
 > - This change does not upgrade STT PyTorch to ROCm 10. The versions above describe the existing STT dependencies, not ROCm 10 wheels.
 > - `ttllm/server.py` imports `torch` at the very top — it must load before ctranslate2,
 >   otherwise STT dies with `undefined symbol: _ZN9rocRoller...`.
@@ -73,7 +73,7 @@ git clone https://github.com/kotetsuy/EarthTourGuide.git
 cd EarthTourGuide
 
 # verify the symlinks resolve (all should print OK)
-for d in ttllm voicevox whisperX-rocm qwen3.6 llama.cpp; do
+for d in ttllm voicevox llama.cpp; do
   [ -e "$d/" ] && echo "OK  $d -> $(readlink $d)" || echo "BROKEN $d"
 done
 ```
@@ -205,7 +205,7 @@ you pass to `/tour/start`. Edit each stop's `query` (search term) and `prompt`.
 | No sound | Click the VRM page once (user gesture); confirm VOICEVOX (50021) is up |
 | Symlink BROKEN | Is AIassistant at `../AIassistant` and set up? |
 | Tour won't start | `curl http://localhost:8003/tour/status` and the `tour` window in `tmux attach -t earthtour` |
-| Crash on long recording | WhisperX is unstable past 60 s on ROCm (VAD caps at 55 s) |
+| Kanaria runs on CPU | Check `stt.gpu_error` at `http://localhost:8001/health` and verify the MIGraphX path |
 | three-vrm dies with `ModuleNotFoundError: aiohttp` | It started under system python3 (3.14). Use a venv python that has aiohttp |
 | STT fails with `undefined symbol: _ZN9rocRoller...` | torch was imported after ctranslate2. Check the `import torch` at the top of `ttllm/server.py` |
 | torch fails with `hipErrorInvalidImage` / `kpack_load_code_object failed` | The generic multi-arch torch is installed. Replace it with the gfx1151-specific wheels |

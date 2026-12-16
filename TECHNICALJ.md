@@ -33,7 +33,7 @@ earth-controller (Playwright + system Chrome + CDP)
 
 音声対話（AIassistant から流用、🎤 割り込み）:
    Browser 🎤 → three-vrm /voice_chat_speak_stream
-            → ttllm(8001): WhisperX(STT) + llama-server(9931, Qwen3.6)
+            → ttllm(8001): Kanaria(STT) + llama-server(9931, Qwen4)
             → 文境界で分割 → VOICEVOX(50021) → WS で audio+visemes を push
             └─ transcript に移動・案内の意図があれば:
                ttllm /chat で行き先を抽出 → earth-bridge /control flyto
@@ -45,8 +45,8 @@ earth-controller (Playwright + system Chrome + CDP)
 | サービス | Port | 役割 | 形態 |
 | --- | --- | --- | --- |
 | VOICEVOX Engine | 50021 | TTS（CPU 推論） | symlink |
-| llama-server | 9931 | Qwen3.6 推論（MTP） | symlink(bin) |
-| ttllm | 8001 | WhisperX(STT) + llama bridge（FastAPI） | symlink |
+| llama-server | 9931 | Qwen4 推論 | symlink(bin) |
+| ttllm | 8001 | Kanaria(STT) + llama bridge（FastAPI） | symlink |
 | three-vrm | 8000 | VRM ビューア + 発話配信（aiohttp） | **コピー** |
 | earth-bridge | 8002 | Earth フレーム中継ハブ（aiohttp WS） | 新規 |
 | earth-controller | — | Earth 操作 + CDP screencast（Playwright） | 新規 |
@@ -65,20 +65,17 @@ EarthTourGuide/
 ├─ ttllm/              symlink → ../AIassistant/ttllm
 ├─ voicevox/           symlink → ../AIassistant/voicevox
 ├─ whisperX-rocm/      symlink → ../AIassistant/whisperX-rocm
-├─ qwen3.6/            symlink → ../AIassistant/qwen3.6
 └─ llama.cpp/          symlink → ../AIassistant/llama.cpp
 ```
 
-- **無改造で流用する資産**（ttllm / voicevox / whisperX-rocm / qwen3.6 / llama.cpp）は
+- **無改造で流用する資産**（ttllm / voicevox / whisperX-rocm / llama.cpp）は
   `../AIassistant/` への**相対 symlink**。AIassistant 側でパイプラインを直すと自動反映され、
   二重メンテを避けられる。
 - **three-vrm のみコピー**。背景を「静止画ローテーション」から「Earth ライブ映像」に
   差し替える改造が入るため、symlink ではなくコピーして差分管理する。
 - `three-vrm/server.py` は VRM モデルを `~/AIassistant/vroid`、背景画像を `~/AIzunda/images`
   から読む（コピー後もそのまま動作）。
-- `whisperX-rocm` は 2 段 symlink（`../AIassistant/whisperX-rocm` → `~/whisperx/whisperX-rocm`）。
-  その `.venv`（python 3.12）が `ttllm/run.sh` の既定であり、`start_all.sh` は three-vrm にも
-  同じ python を優先して使う。
+- 日本語 ASR は `ttllm/.venv` の Kanaria v1.0 を使う。WhisperX の仮想環境は three-vrm 用 Python の予備候補。
 
 ---
 
@@ -340,10 +337,10 @@ aiohttp の WebSocket ハブ。最新フレームのみ保持し、新規視聴�
   `aiohttp` が無い。`start_all.sh` は `TTLLM_VENV`（既定: `ttllm/.venv`）→
   `WHISPERX_VENV`（既定: `~/whisperx/whisperX-rocm/.venv`）→
   `earth-controller/.venv` → `python3` の順に import できる python を選び、無ければ起動前に停止する。
-- WhisperX は ROCm で **60 秒超の録音が不安定**（VAD で 55 秒カット）。
+- Kanaria は発話ごとに一括認識する。起動後に `/health` の `stt.device` で GPU / CPU を確認できる。
 - VOICEVOX は **CPU 推論**（GPU は LLM/STT で専有）。長文応答は TTS がボトルネック。
 - Chrome の AudioContext は初回クリック（user-gesture）必須。
-- Qwen3 の thinking は ttllm 経由では常に OFF。
+- Qwen4 の thinking は ttllm 経由では常に OFF。
 - earth-controller は **headed Chrome** を使うため `DISPLAY` が必須。
 - パスは `$USER` / `expanduser("~/...")` で統一。ハードコードを増やさない。
 

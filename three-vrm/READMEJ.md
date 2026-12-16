@@ -27,9 +27,9 @@ VOICEVOX (ずんだもん声) の音声合成結果を WebSocket でブラウザ
   ```
   docker start $(docker ps -aq --filter ancestor=voicevox/voicevox_engine:cpu-ubuntu20.04-latest)
   ```
-- **ttllm ブリッジ**（WhisperX + llama.cpp）が `localhost:8001` で稼働していること
+- **ttllm ブリッジ**（Kanaria + llama.cpp）が `localhost:8001` で稼働していること
   （マイク入力機能を使う場合のみ必須。`~/AIassistant/ttllm/run.sh`）
-- **llama-server** が `localhost:9931` で稼働していること（ttllm の依存、MTP 投機デコード推奨）
+- **llama-server** が `localhost:9931` で稼働していること（ttllm の依存）
 - **コテコ VRM** が `~/AIassistant/vroid/koteko.vrm` に配置されていること
   （変更したい場合は `server.py` の `VRM_DIR` および `zundamon.html` の `VRM_URL` を書き換える）
 
@@ -41,7 +41,7 @@ VOICEVOX (ずんだもん声) の音声合成結果を WebSocket でブラウザ
 three-vrm /voice_chat_speak           (port 8000)
     ↓ multipart POST audio
 ttllm /voice_chat                     (port 8001)
-    ↓ WhisperX STT → llama.cpp LLM
+    ↓ Kanaria STT → llama.cpp LLM
 ttllm returns {transcript, reply}
     ↓ three-vrm が reply を受け取る
 VOICEVOX /audio_query + /synthesis    (port 50021)
@@ -56,7 +56,7 @@ three-vrm: moras → visemes 変換
 ```bash
 cd ~/EarthTourGuide/three-vrm
 # aiohttp が入った python で起動する（Ubuntu 26.04 の system python3 (3.14) には無い）
-~/whisperx/whisperX-rocm/.venv/bin/python server.py
+~/AIassistant/ttllm/.venv/bin/python server.py
 ```
 
 ブラウザで `http://localhost:8000/zundamon.html` を開く。
@@ -157,4 +157,4 @@ VRMUtils.removeUnnecessaryJoints is deprecated. Use combineSkeletons instead.
 
 ## 次のステップ
 
-マイク入力 → WhisperX(STT) → llama-server Qwen3.6-27B (MTP) → この `/speak` を叩く、というパイプライン連携スクリプトで完全な AIassistant になる。
+マイク入力 → Kanaria(STT) → llama-server Qwen4-35B-A3B → この `/speak` を叩く、というパイプライン連携スクリプトで完全な AIassistant になる。

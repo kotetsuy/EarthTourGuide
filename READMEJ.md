@@ -43,8 +43,8 @@ git clone https://github.com/kotetsuy/AIassistant.git
 cd AIassistant
 # AIassistant の README に従って以下を用意:
 #   - llama.cpp をビルド (~/llama.cpp/build/bin/llama-server)
-#   - Qwen3.6 GGUF モデル (qwen3.6/)
-#   - ttllm の依存、VOICEVOX(docker)、whisperX-rocm、VRM モデル(vroid/koteko.vrm)
+#   - Qwen4 GGUF モデル (~/qwen4/、3 分割)
+#   - ttllm の依存、VOICEVOX(docker)、Kanaria v1.0、VRM モデル(vroid/koteko.vrm)
 ```
 
 AIassistant 単体で `./start_all.sh` が通る状態になっていれば OK です。
@@ -54,7 +54,7 @@ AIassistant 単体で `./start_all.sh` が通る状態になっていれば OK �
 >   `torch==2.8.0+rocm7.12.0` / `torchaudio==2.8.0a0+rocm7.12.0` を使う。汎用 `whl-multi-arch`
 >   版は実行時に `hipErrorInvalidImage` で全 GPU 操作が落ちる。**torchaudio は 2.9 未満**
 >   （pyannote が `torchaudio.info` / `AudioMetaData` を使う）。
-> - STT は `ttllm/.venv` の NeMo / WhisperX 共用環境を使用します（`TTLLM_VENV` で上書き可）。
+> - 日本語 ASR は AIassistant と同じ Kanaria v1.0（`ttllm/.venv`）です。モデルは AIassistant の `ttllm/install.sh` で取得します。GPU 用の MIGraphX は `KANARIA_MIGRAPHX_LIB`（既定 `/opt/rocm/extras-10/lib`）で指定できます。
 > - この変更は STT の PyTorch を ROCm 10 版に更新しません。上記バージョンは既存環境の依存であり、ROCm 10 版の指定ではありません。
 > - `ttllm/server.py` は先頭で `import torch` する（ctranslate2 より先に読まないと
 >   `undefined symbol: _ZN9rocRoller...` で落ちる）。
@@ -71,7 +71,7 @@ git clone https://github.com/kotetsuy/EarthTourGuide.git
 cd EarthTourGuide
 
 # symlink が解決できるか確認（全て [OK] になること）
-for d in ttllm voicevox whisperX-rocm qwen3.6 llama.cpp; do
+for d in ttllm voicevox llama.cpp; do
   [ -e "$d/" ] && echo "OK  $d -> $(readlink $d)" || echo "BROKEN $d"
 done
 ```
@@ -203,7 +203,7 @@ curl -X POST http://localhost:8002/control \
 | 音が鳴らない | VRM 画面を一度クリック（user-gesture）。VOICEVOX(50021) の起動も確認 |
 | symlink が BROKEN | AIassistant が `../AIassistant` に在るか、セットアップ済みか確認 |
 | ツアーが始まらない | `curl http://localhost:8003/tour/status` と `tmux attach -t earthtour` の `tour` ウィンドウのログを確認 |
-| 長い録音で落ちる | WhisperX は ROCm で 60 秒超の録音が不安定（VAD で 55 秒カット） |
+| Kanaria が CPU で動く | `http://localhost:8001/health` の `stt.gpu_error` と MIGraphX の配置を確認 |
 | three-vrm が `ModuleNotFoundError: aiohttp` | system python3 (3.14) で起動している。aiohttp 入りの venv python を使う |
 | STT で `undefined symbol: _ZN9rocRoller...` | torch が ctranslate2 より後に import されている。`ttllm/server.py` 冒頭の `import torch` を確認 |
 | torch で `hipErrorInvalidImage` / `kpack_load_code_object failed` | 汎用 multi-arch の torch が入っている。gfx1151 専用インデックス版に入れ替える |

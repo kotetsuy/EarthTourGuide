@@ -666,7 +666,7 @@ if __name__ == "__main__":
     print('  body: {"text": "ずんだもんなのだ", "speaker_id": 3}')
     print("Voice chat endpoint: POST http://localhost:8000/voice_chat_speak")
     print("  multipart: audio=<file> [speaker_id=3] [system=...] [history=...]")
-    print(f"  ttllm: {TTLLM_URL}  (WhisperX + llama.cpp)")
+    print(f"  ttllm: {TTLLM_URL}  (Kanaria + llama.cpp)")
     print(f"  voicevox: {VOICEVOX_URL}")
     print("=" * 50)
     web.run_app(app, host="0.0.0.0", port=8000)

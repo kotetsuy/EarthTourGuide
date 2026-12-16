@@ -4,7 +4,7 @@
 #
 # 起動順:
 #   1. VOICEVOX (docker)              :50021
-#   2. llama-server (qwen3.6)         :9931
+#   2. llama-server (qwen4)         :9931
 #   3. ttllm (音声認識 ↔ llama)       :8001  → /warmup 叩く
 #   4. earth-bridge (フレーム中継)    :8002
 #   5. earth-controller (Earth 操作 + screencast)   ← bridge にフレーム供給
@@ -25,7 +25,7 @@ SESSION="earthtour"
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 LLAMA_BIN="${LLAMA_BIN:-$HOME/llama.cpp/build/bin/llama-server}"
-QWEN_MODEL="${QWEN_MODEL:-${ROOT}/qwen3.6/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf}"
+QWEN_MODEL="${QWEN_MODEL:-$HOME/qwen4/Qwen4-35B-A3B-Q4_K-00001-of-00003.gguf}"
 LLAMA_HOST="127.0.0.1"
 # ttllm 側 (AIassistant/ttllm を symlink で共有している) の LLAMA_SERVER_URL 既定値が
 # 2026-08-16 に 8080 → 9931 に変わったので、こちらも合わせる。ずれていると STT は
@@ -48,7 +48,9 @@ EARTH_BRIDGE_DIR="${ROOT}/earth-bridge"
 EARTH_CONTROLLER_DIR="${ROOT}/earth-controller"
 TOUR_DIR="${ROOT}/tour"
 
-# 共有先 ttllm/run.sh と同じ NeMo / WhisperX 共用環境。
+# ttllm は AIassistant と共有。MIGraphX は core-10.2 の外にある。
+KANARIA_MIGRAPHX_LIB="${KANARIA_MIGRAPHX_LIB:-/opt/rocm/extras-10/lib}"
+KANARIA_DEVICE="${KANARIA_DEVICE:-gpu}"
 export TTLLM_VENV="${TTLLM_VENV:-${ROOT}/ttllm/.venv}"
 WHISPERX_VENV="${WHISPERX_VENV:-$HOME/whisperx/whisperX-rocm/.venv}"
 
@@ -102,6 +104,12 @@ command -v google-chrome >/dev/null || warn "google-chrome が見つかりませ
 
 [[ -x "$LLAMA_BIN"                ]] || die "llama-server が見つかりません: $LLAMA_BIN"
 [[ -f "$QWEN_MODEL"               ]] || die "Qwen モデルが見つかりません: $QWEN_MODEL"
+if [[ "$QWEN_MODEL" == *-00001-of-00003.gguf ]]; then
+    for shard in 00002 00003; do
+        part="${QWEN_MODEL%-00001-of-00003.gguf}-${shard}-of-00003.gguf"
+        [[ -f "$part" ]] || die "Qwen モデルが見つかりません: $part"
+    done
+fi
 [[ -x "$TTLLM_DIR/run.sh"         ]] || die "ttllm/run.sh がありません"
 [[ -d "$THREE_VRM_DIR"            ]] || die "three-vrm ディレクトリがありません"
 [[ -x "$EARTH_BRIDGE_DIR/run.sh"  ]] || die "earth-bridge/run.sh がありません"
@@ -160,14 +168,24 @@ new_window "llama" "$LLAMA_CMD"
 wait_http "llama-server" "http://${LLAMA_HOST}:${LLAMA_PORT}/health" 600
 
 # ---- 3. ttllm -----------------------------------------------------------
-new_window "ttllm" "cd ${TTLLM_DIR} && ./run.sh"
+printf -v TTLLM_CMD 'cd %q && STT_BACKEND=kanaria KANARIA_DEVICE=%q KANARIA_MIGRAPHX_LIB=%q ./run.sh' \
+    "$TTLLM_DIR" "$KANARIA_DEVICE" "$KANARIA_MIGRAPHX_LIB"
+new_window "ttllm" "$TTLLM_CMD"
 wait_http "ttllm" "http://localhost:8001/health" 60
 
-log "音声認識モデルを warmup ..."
-if curl -sf -X POST -m 300 http://localhost:8001/warmup -o /dev/null; then
-    log "  warmup 完了"
-else
-    warn "  warmup に失敗 (初回転写が遅くなる可能性)"
+log "Kanaria を warmup ..."
+curl -fsS -X POST -m 300 http://localhost:8001/warmup -o /dev/null ||
+    die "Kanaria の初期化に失敗しました。tmux の ttllm ログを確認してください"
+asr_device=$(curl -fsS -m 10 http://localhost:8001/health | "$TTLLM_VENV/bin/python" -c '
+import json, sys
+stt = json.load(sys.stdin)["stt"]
+if stt["backend"] != "kanaria" or not stt["loaded"]:
+    sys.exit("Kanaria is not active")
+print(stt["device"])
+') || die "ポート 8001 の ttllm で Kanaria の起動を確認できません"
+log "日本語音声認識: Kanaria ($asr_device)"
+if [[ "$KANARIA_DEVICE" == gpu && "$asr_device" == cpu ]]; then
+    warn "Kanaria が CPU に切り替わりました。ttllm のログと MIGraphX の配置を確認してください"
 fi
 
 # ---- 4. earth-bridge (port 8002) ---------------------------------------

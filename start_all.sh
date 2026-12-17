@@ -51,8 +51,7 @@ TOUR_DIR="${ROOT}/tour"
 # ttllm は AIassistant と共有。MIGraphX は core-10.2 の外にある。
 KANARIA_MIGRAPHX_LIB="${KANARIA_MIGRAPHX_LIB:-/opt/rocm/extras-10/lib}"
 KANARIA_DEVICE="${KANARIA_DEVICE:-gpu}"
-export TTLLM_VENV="${TTLLM_VENV:-${ROOT}/ttllm/.venv}"
-WHISPERX_VENV="${WHISPERX_VENV:-$HOME/whisperx/whisperX-rocm/.venv}"
+export TTLLM_VENV="${TTLLM_VENV:-${ROOT}/ttllm/.venv-kanaria}"
 
 BROWSER_URL="http://localhost:8000/zundamon.html"
 
@@ -96,7 +95,7 @@ new_window() {
 
 # ---- preflight ----------------------------------------------------------
 [[ -f "${ROCM_PATH}/lib/libamdhip64.so" ]] || die "ROCm SDK が見つかりません: ${ROCM_PATH} (ROCM_PATH を指定してください)"
-[[ -x "${TTLLM_VENV}/bin/python" ]] || die "ttllm の共用 venv がありません: ${TTLLM_VENV}"
+[[ -x "${TTLLM_VENV}/bin/python" ]] || die "Kanaria venv がありません: ${TTLLM_VENV} (ttllm/install-kanaria.sh を実行してください)"
 command -v tmux          >/dev/null || die "tmux がありません"
 command -v docker        >/dev/null || die "docker がありません"
 command -v curl          >/dev/null || die "curl がありません"
@@ -116,14 +115,8 @@ fi
 [[ -x "$EARTH_CONTROLLER_DIR/run.sh" ]] || die "earth-controller/run.sh がありません"
 [[ -x "$TOUR_DIR/run.sh"          ]] || die "tour/run.sh がありません"
 
-# three-vrm は aiohttp に依存する。Ubuntu 26.04 の system python3 (3.14) には aiohttp が
-# 入っていないため、aiohttp を持つ python を venv から探す（共用 STT venv → WhisperX venv → earth-controller/.venv）。
-THREE_VRM_PY=""
-for cand in "${TTLLM_VENV}/bin/python" "${WHISPERX_VENV}/bin/python" "${EARTH_CONTROLLER_DIR}/.venv/bin/python" "$(command -v python3 || true)"; do
-    [[ -n "$cand" && -x "$cand" ]] || continue
-    if "$cand" -c 'import aiohttp' >/dev/null 2>&1; then THREE_VRM_PY="$cand"; break; fi
-done
-[[ -n "$THREE_VRM_PY" ]] || die "aiohttp 入りの python が見つかりません (例: VIRTUAL_ENV=${TTLLM_VENV} uv pip install aiohttp)"
+THREE_VRM_PY="$TTLLM_VENV/bin/python"
+"$THREE_VRM_PY" -c 'import aiohttp' || die "ttllm/install-kanaria.sh を実行してください"
 log "three-vrm python: ${THREE_VRM_PY}"
 
 # earth-controller は headed Chrome を出すため、DISPLAY が実在しないと起動できない。

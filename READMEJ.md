@@ -54,7 +54,7 @@ AIassistant 単体で `./start_all.sh` が通る状態になっていれば OK �
 >   `torch==2.8.0+rocm7.12.0` / `torchaudio==2.8.0a0+rocm7.12.0` を使う。汎用 `whl-multi-arch`
 >   版は実行時に `hipErrorInvalidImage` で全 GPU 操作が落ちる。**torchaudio は 2.9 未満**
 >   （pyannote が `torchaudio.info` / `AudioMetaData` を使う）。
-> - 日本語 ASR は AIassistant と同じ Kanaria v1.0（`ttllm/.venv`）です。モデルは AIassistant の `ttllm/install.sh` で取得します。GPU 用の MIGraphX は `KANARIA_MIGRAPHX_LIB`（既定 `/opt/rocm/extras-10/lib`）で指定できます。
+> - 日本語 ASR は AIassistant と同じ Kanaria v1.0（`ttllm/.venv-kanaria`）です。モデルは AIassistant の `ttllm/install-kanaria.sh` で取得します。GPU 用の MIGraphX は `KANARIA_MIGRAPHX_LIB`（既定 `/opt/rocm/extras-10/lib`）で指定できます。
 > - この変更は STT の PyTorch を ROCm 10 版に更新しません。上記バージョンは既存環境の依存であり、ROCm 10 版の指定ではありません。
 > - `ttllm/server.py` は先頭で `import torch` する（ctranslate2 より先に読まないと
 >   `undefined symbol: _ZN9rocRoller...` で落ちる）。
@@ -93,13 +93,11 @@ cd ..
 # （専用 venv を作っても可: 各ディレクトリで uv venv && uv pip install aiohttp）
 ```
 
-`three-vrm` も aiohttp が必要ですが、Ubuntu 26.04 の system python3 (3.14) には入っていません。
-`start_all.sh` は `ttllm/.venv`（`TTLLM_VENV`）→ `~/whisperx/whisperX-rocm/.venv` → `earth-controller/.venv` → `python3` の順に
-**aiohttp を持つ python** を探して three-vrm を起動します。どこにも無ければ起動前に停止するので、
-その場合は venv に入れてください:
+AIassistant と EarthTourGuide は、音声認識と three-vrm に `~/AIassistant/ttllm/.venv-kanaria` を使用します。PyTorch は不要です。モデルは `~/AIassistant/bench/models/kanaria/` で共有します。
 
 ```bash
-VIRTUAL_ENV="${TTLLM_VENV:-$PWD/ttllm/.venv}" uv pip install aiohttp
+cd ~/AIassistant/ttllm
+./install-kanaria.sh
 ```
 
 ---

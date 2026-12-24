@@ -101,6 +101,25 @@ cd ~/AIassistant/ttllm
 ./install-kanaria.sh
 ```
 
+### Optional Google Maps sightseeing information
+
+Enable [Maps Experience agent tools](https://developers.google.com/maps/ai/maps-experience-agent-tools) and restrict your key to this API, or use an eligible Maps Demo Key for testing.
+
+```bash
+cd ~/EarthTourGuide
+uv venv --python 3.12 earth-bridge/.venv  # only if missing
+uv pip install --python earth-bridge/.venv/bin/python -r earth-bridge/requirements.txt
+python3 earth-bridge/set_maps_key.py  # only if not yet registered
+```
+
+The registration script uses Ubuntu’s `secret-tool` (package `libsecret-tools`) to store the key in GNOME Keyring. Skip registration if the attributes `service google-maps account EarthTourGuide` are already set. Unlock the keyring before starting the demo.
+
+At startup the bridge checks `GOOGLE_MAPS_API_KEY`, the keyring (5-second timeout), then the legacy file `~/.config/EarthTourGuide/maps.key`. Without a key, only Maps searches are disabled.
+
+While a VRM viewer is connected, each local voice or tour flight sends the destination name to Google's MCP `search_places` tool. The viewer shows a Japanese summary and linked Google Maps sources. Audio and conversation history stay out of the search. The bridge does not store results or pass them to the LLM or speech engine. Playwright continues to control Earth independently.
+
+Each flight can trigger one billable search (up to three places, no extended details). The world tour repeats all 20 searches per loop. Set API quotas and use a trusted network. Check `maps` at `http://localhost:8002/health` for `disabled`, `ready`, `searching`, `ok`, `configuration_error` or `unavailable`. Searches time out after 12 seconds without stopping the tour.
+
 ---
 
 ## 5. Launch

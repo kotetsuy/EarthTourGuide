@@ -154,6 +154,26 @@
                 text-align: center;
                 pointer-events: none;
             }
+            #maps-info {
+                position: fixed;
+                top: 48px;
+                left: 12px;
+                width: min(360px, 43vw);
+                max-height: 45vh;
+                overflow: auto;
+                padding: 14px 16px;
+                border-radius: 12px;
+                background: rgba(9, 22, 36, 0.92);
+                color: white;
+                font: 14px/1.55 system-ui, sans-serif;
+                overflow-wrap: anywhere;
+            }
+            #maps-info h2 { font-size: 17px; margin-bottom: 6px; }
+            #maps-info p { white-space: pre-line; }
+            #maps-info footer { border-top: 1px solid #657883; margin-top: 10px; }
+            #maps-info footer div { margin-top: 6px; }
+            #maps-info a { color: #b4e4ff; }
+            #maps-info span { white-space: nowrap; }
             #credit {
                 position: fixed;
                 bottom: 10px;
@@ -288,8 +308,43 @@
             // JPEG フレームを受信し scene.background のテクスチャを毎フレーム更新する。
             // 接続できない / 切れた場合は静止画ローテーションにフォールバック。
             const EARTH_STREAM_URL =
-                `ws://${location.hostname || "localhost"}:8002/stream`;
+                `ws://${location.hostname || "localhost"}:8002/stream?maps=1`;
             let liveTexture = null;
+
+            const mapsInfo = document.getElementById("maps-info");
+            function showMapsInfo(msg) {
+                mapsInfo.replaceChildren();
+                mapsInfo.hidden = true;
+                if (msg.type !== "maps" || !msg.place) return;
+                const heading = document.createElement("h2");
+                heading.textContent = msg.place;
+                const summary = document.createElement("p");
+                summary.textContent = msg.summary || "観光情報を検索中…";
+                const footer = document.createElement("footer");
+                for (const [index, source] of (msg.sources || []).entries()) {
+                    const row = document.createElement("div");
+                    const link = (url, label) => {
+                        const a = document.createElement("a");
+                        if (new URL(url).protocol !== "https:") throw Error("Invalid URL");
+                        a.href = url;
+                        a.target = "_blank";
+                        a.rel = "noopener noreferrer";
+                        a.textContent = label;
+                        return a;
+                    };
+                    const brand = document.createElement("span");
+                    brand.translate = false;
+                    brand.textContent = "Google Maps";
+                    row.append(`[${index}] `, link(source.url, source.title), " · ", brand);
+                    if (source.placeUrl !== source.url) {
+                        row.append(" · ", link(source.placeUrl, "地図を開く"));
+                    }
+                    footer.append(row);
+                }
+                mapsInfo.append(heading, summary, footer);
+                mapsInfo.scrollTop = 0;
+                mapsInfo.hidden = false;
+            }
 
             function setupLiveBackground() {
                 let ws;
@@ -297,6 +352,10 @@
                     ws = new WebSocket(EARTH_STREAM_URL);
                     ws.binaryType = "blob";
                     ws.onmessage = async (ev) => {
+                        if (typeof ev.data === "string") {
+                            showMapsInfo(JSON.parse(ev.data));
+                            return;
+                        }
                         let bmp;
                         try {
                             // flipY 済みで取り込み、texture 側の flip は無効化
@@ -330,6 +389,7 @@
                         }
                     };
                     ws.onclose = () => {
+                        mapsInfo.hidden = true;
                         if (liveActive) {
                             liveActive = false;
                             console.warn(
@@ -983,6 +1043,7 @@
     </head>
     <body>
         <div id="status">Initializing...</div>
+        <aside id="maps-info" aria-live="polite" hidden></aside>
         <div id="user-subtitle"></div>
         <div id="subtitle"></div>
         <div id="click-prompt">クリックして音声を有効化</div>

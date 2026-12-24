@@ -20,6 +20,8 @@ three-vrm（ブラウザ背景）や preview に WebSocket でファンアウト
 import asyncio
 import weakref
 
+from maps_info import MapsInfo
+
 from aiohttp import web, WSMsgType
 
 PORT = 8002
@@ -28,6 +30,7 @@ PORT = 8002
 class Hub:
     def __init__(self):
         self.viewers: weakref.WeakSet = weakref.WeakSet()  # /stream の WS
+        self.maps_viewers = weakref.WeakSet()
         self.ingest: web.WebSocketResponse | None = None    # controller の WS
         self.last_frame: bytes | None = None
 
@@ -42,6 +45,13 @@ class Hub:
         for ws in dead:
             self.viewers.discard(ws)
 
+    async def publish_maps(self, message):
+        for ws in list(self.maps_viewers):
+            try:
+                await ws.send_json(message)
+            except Exception:
+                self.maps_viewers.discard(ws)
+
     async def send_control(self, payload: dict) -> bool:
         if self.ingest is None or self.ingest.closed:
             return False
@@ -50,11 +60,13 @@ class Hub:
 
 
 hub = Hub()
+MAPS = web.AppKey("maps", MapsInfo)
 
 
-async def health(_request):
+async def health(request):
     return web.json_response({
         "status": "ok",
+        "maps": request.app[MAPS].status,
         "controller_connected": hub.ingest is not None and not hub.ingest.closed,
         "viewers": len(hub.viewers),
         "have_frame": hub.last_frame is not None,
@@ -85,6 +97,8 @@ async def ws_stream(request):
     ws = web.WebSocketResponse(max_msg_size=0)
     await ws.prepare(request)
     hub.viewers.add(ws)
+    if request.query.get("maps") == "1":
+        hub.maps_viewers.add(ws)
     print(f"[bridge] viewer connected (/stream) total={len(hub.viewers)}")
     # 接続直後に最後のフレームを送って黒画面を避ける
     if hub.last_frame is not None:
@@ -97,6 +111,7 @@ async def ws_stream(request):
             pass  # 視聴者からの受信は今は無視
     finally:
         hub.viewers.discard(ws)
+        hub.maps_viewers.discard(ws)
     return ws
 
 
@@ -105,10 +120,20 @@ async def control(request):
         payload = await request.json()
     except Exception:
         return web.json_response({"error": "invalid json"}, status=400)
+    if not isinstance(payload, dict):
+        return web.json_response({"error": "expected object"}, status=400)
     ok = await hub.send_control(payload)
     if not ok:
         return web.json_response(
             {"error": "controller not connected"}, status=503)
+    # Both voice and tour send local JSON requests. Never forward remote
+    # /control requests or browser-originated commands to a billed API.
+    place = payload.get("place") or payload.get("query")
+    if (payload.get("cmd") == "flyto" and isinstance(place, str)
+            and 0 < len(place.strip()) <= 160 and hub.maps_viewers
+            and request.remote in ("127.0.0.1", "::1")
+            and "Origin" not in request.headers and request.content_type == "application/json"):
+        request.app[MAPS].move(place.strip(), hub.publish_maps)
     return web.json_response({"status": "sent", "cmd": payload})
 
 
@@ -131,8 +156,14 @@ async def preview(_request):
     return web.Response(text=PREVIEW_HTML, content_type="text/html")
 
 
+async def close_maps(app):
+    await app[MAPS].close()
+
+
 def make_app():
     app = web.Application()
+    app[MAPS] = MapsInfo()
+    app.on_cleanup.append(close_maps)
     app.add_routes([
         web.get("/health", health),
         web.get("/ingest", ws_ingest),

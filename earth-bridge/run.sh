@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# earth-bridge 起動ラッパ（port 8002）。aiohttp のみ依存。
+# earth-bridge 起動ラッパ（port 8002）。aiohttp。Google Maps 連携には requirements.txt を使用。
 # 専用 venv が無ければ earth-controller/.venv を流用する。
 set -euo pipefail
 cd "$(dirname "$0")"

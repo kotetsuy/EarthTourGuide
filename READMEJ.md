@@ -100,6 +100,27 @@ cd ~/AIassistant/ttllm
 ./install-kanaria.sh
 ```
 
+### Google Maps の観光情報（任意）
+
+[Maps Experience agent tools](https://developers.google.com/maps/ai/maps-experience-agent-tools) の API を有効にし、同 API に制限したキーを用意します。試用には利用条件と日次上限のある Maps Demo Key も使えます。既存の環境では仮想環境の作成を省略できます。
+
+```bash
+cd ~/EarthTourGuide
+uv venv --python 3.12 earth-bridge/.venv  # 未作成の場合のみ
+uv pip install --python earth-bridge/.venv/bin/python -r earth-bridge/requirements.txt
+python3 earth-bridge/set_maps_key.py  # 未登録の場合のみ
+```
+
+Ubuntu では `libsecret-tools` の `secret-tool` を使います。上記の登録スクリプトは GNOME キーリングにキーを保存します。すでに `service google-maps account EarthTourGuide` で登録している場合、再登録は不要です。キーリングを解除してからデモを起動してください。
+
+起動時に `GOOGLE_MAPS_API_KEY`、キーリング、旧設定ファイル `~/.config/EarthTourGuide/maps.key` の順に確認します。キーリングの待機は最大5秒です。どこからも取得できなければ観光検索のみ無効になります。
+
+音声で目的地を指定したときと自動ツアーの各地点で、VRM 画面が接続中なら、目的地名を Google 公式 MCP の `search_places` に送り、見どころと周辺の名所を日本語で画面左上に表示します。出典リンクは要約の直下にあります。録音や会話全文はこの検索に送りません。結果は保存せず、LLM や読み上げには渡しません。Earth の移動と映像は引き続き Playwright が担当します。
+
+**利用量**　移動ごとに最大1回検索します。世界一周は1周20地点で、ループのたびに再検索します。検索は最大3件で拡張情報を指定しません。[料金と割り当て](https://developers.google.com/maps/ai/maps-experience-agent-tools#pricing)を確認し、公開展示前に割り当てを制限してください。信頼できるネットワークで実行してください。
+
+`curl -fsS http://localhost:8002/health` の `maps` は未設定時に `disabled`、設定読み込み時に `ready`、検索中に `searching`、成功時に `ok` です。`configuration_error` の場合は依存関係とキーファイル、`unavailable` の場合はキーの制限、API 有効化、割り当て、通信を確認してください。取得失敗時も地図と音声案内は継続します。
+
 ---
 
 ## 5. 起動

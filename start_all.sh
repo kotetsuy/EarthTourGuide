@@ -53,7 +53,8 @@ KANARIA_MIGRAPHX_LIB="${KANARIA_MIGRAPHX_LIB:-/opt/rocm/extras-10/lib}"
 KANARIA_DEVICE="${KANARIA_DEVICE:-gpu}"
 export TTLLM_VENV="${TTLLM_VENV:-${ROOT}/ttllm/.venv-kanaria}"
 
-BROWSER_URL="http://localhost:8000/zundamon.html"
+# AIassistant と同じパスを使うため、起動ごとに URL を変えてキャッシュを避ける。
+BROWSER_URL="http://localhost:8000/zundamon.html?earthtour=$(date +%s)"
 
 # ROCm 10 の SDK を選択。別配置の場合は ROCM_PATH で指定する。
 # gfx1151 ネイティブビルドにはアーキテクチャの偽装は不要。

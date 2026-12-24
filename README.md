@@ -118,7 +118,7 @@ health check before the next:
 → 6. three-vrm (8000) → 7. tour (8003); then Chrome auto-opens the VRM page.
 
 After launch:
-- VRM page: <http://localhost:8000/zundamon.html> (auto-opened)
+- The VRM page opens automatically. Each launch appends `?earthtour=<timestamp>` to avoid reusing a cached AIassistant page. To open it manually, use the URL in the startup log.
 - Live Earth frame preview: <http://localhost:8002/preview>
 - Logs: `tmux attach -t earthtour`
 

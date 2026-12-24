@@ -117,7 +117,7 @@ export DISPLAY=:0           # ヘッド付き Chrome 用（環境に合わせて
 → 6. three-vrm (8000) → 7. tour (8003)、最後に Chrome で VRM 画面を自動オープン。
 
 起動後の確認:
-- VRM 画面: <http://localhost:8000/zundamon.html>（自動オープン）
+- VRM 画面は起動時に自動で開きます。AIassistant のキャッシュを避けるため、URL の末尾に `?earthtour=起動時刻` が付きます。手動で開く場合は起動ログの URL を使ってください。
 - Earth ライブフレーム確認: <http://localhost:8002/preview>
 - ログ: `tmux attach -t earthtour`
 

@@ -156,14 +156,16 @@ tmux new-session -d -s "$SESSION" -n voicevox \
 wait_http "VOICEVOX" "http://localhost:50021/version" 60
 
 # ---- 2. llama-server ----------------------------------------------------
-printf -v LLAMA_CMD '%q -m %q --host %q --port %q -ngl %q -c %q --parallel %q -fit off' \
-    "$LLAMA_BIN" "$QWEN_MODEL" "$LLAMA_HOST" "$LLAMA_PORT" "$LLAMA_NGL" "$LLAMA_CTX" "$LLAMA_PARALLEL"
+printf -v LLAMA_CMD '%q -m %q --host %q --port %q -ngl %q -c %q --parallel %q -fit off --grammar-file %q' \
+    "$LLAMA_BIN" "$QWEN_MODEL" "$LLAMA_HOST" "$LLAMA_PORT" "$LLAMA_NGL" "$LLAMA_CTX" "$LLAMA_PARALLEL" "$ROOT/japanese.gbnf"
 new_window "llama" "$LLAMA_CMD"
 wait_http "llama-server" "http://${LLAMA_HOST}:${LLAMA_PORT}/health" 600
 
 # ---- 3. ttllm -----------------------------------------------------------
-printf -v TTLLM_CMD 'cd %q && STT_BACKEND=kanaria KANARIA_DEVICE=%q KANARIA_MIGRAPHX_LIB=%q ./run.sh' \
-    "$TTLLM_DIR" "$KANARIA_DEVICE" "$KANARIA_MIGRAPHX_LIB"
+# AIassistant と共有する ttllm の既定値は EarthTourGuide のプロセス内だけ変更する。
+GUIDE_PROMPT="${SYSTEM_PROMPT:+$SYSTEM_PROMPT }$(<"$ROOT/japanese_prompt.txt")"
+printf -v TTLLM_CMD 'cd %q && SYSTEM_PROMPT=%q STT_BACKEND=kanaria KANARIA_DEVICE=%q KANARIA_MIGRAPHX_LIB=%q ./run.sh' \
+    "$TTLLM_DIR" "$GUIDE_PROMPT" "$KANARIA_DEVICE" "$KANARIA_MIGRAPHX_LIB"
 new_window "ttllm" "$TTLLM_CMD"
 wait_http "ttllm" "http://localhost:8001/health" 60
 

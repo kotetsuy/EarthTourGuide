@@ -11,6 +11,7 @@ import os
 import re
 import uuid
 import weakref
+from pathlib import Path
 
 import aiohttp
 from aiohttp import web
@@ -18,6 +19,9 @@ from aiohttp import web
 VOICEVOX_URL = os.getenv("VOICEVOX_URL", "http://localhost:50021")
 TTLLM_URL = os.getenv("TTLLM_URL", "http://localhost:8001")
 TTLLM_TIMEOUT = float(os.getenv("TTLLM_TIMEOUT", "180"))
+JAPANESE_PROMPT = (Path(__file__).resolve().parents[1] / "japanese_prompt.txt").read_text(
+    encoding="utf-8"
+).strip()
 # 音声で「〜を案内して」等の移動・案内コマンドが来たら earth-bridge へ flyTo を送る。
 EARTH_BRIDGE_URL = os.getenv("EARTH_BRIDGE_URL", "http://localhost:8002")
 # flyTo 後この秒数だけ待ってから情報パネルを閉じる (背景を綺麗にする)。
@@ -227,7 +231,7 @@ async def voice_chat_speak_handler(request: web.Request) -> web.Response:
     speaker_id = 3
     system: str | None = None
     history: str | None = None
-    temperature = 0.7
+    temperature = 0.35
     max_tokens = 512
 
     async for part in reader:
@@ -264,7 +268,7 @@ async def voice_chat_speak_handler(request: web.Request) -> web.Response:
     form.add_field("temperature", str(temperature))
     form.add_field("max_tokens", str(max_tokens))
     if system is not None:
-        form.add_field("system", system)
+        form.add_field("system", system + "\n" + JAPANESE_PROMPT)
     if history is not None:
         form.add_field("history", history)
 
@@ -354,8 +358,8 @@ _DEST_EXTRACT_SYSTEM = (
     "あなたは音声コマンドから『行き先』だけを抜き出す抽出器です。"
     "ユーザーの発話に、ある場所へ移動・案内してほしいという意図があれば、"
     "その場所の名前だけを返してください (例:『東京タワーを案内して』→『東京タワー』)。"
-    "Google Earth の検索に使うので、地名・観光地・建物などの固有名詞を簡潔に。"
-    "移動・案内の意図がない、または場所を特定できない場合は、NONE とだけ返してください。"
+    "Google Earth の検索に使うので、地名・観光地・建物などの固有名詞を日本語の通称かカタカナで簡潔に。"
+    "移動・案内の意図がない、または場所を特定できない場合は、「該当なし」とだけ返してください。"
     "余計な説明・記号・引用符は一切付けないこと。"
 )
 
@@ -383,7 +387,7 @@ async def _extract_destination(transcript: str) -> str | None:
     reply = (data.get("reply") or "").strip()
     # 1 行目だけを採り、前後の記号・引用符・句点を除去する。
     place = reply.splitlines()[0].strip().strip("　「」『』\"'。.") if reply else ""
-    if not place or "NONE" in place.upper():
+    if not place or place in {"該当なし", "なし"} or "NONE" in place.upper():
         return None
     return place
 
@@ -428,7 +432,7 @@ async def voice_chat_speak_stream_handler(request: web.Request) -> web.Response:
     speaker_id = 3
     system: str | None = None
     history: str | None = None
-    temperature = 0.7
+    temperature = 0.35
     max_tokens = 512
 
     async for part in reader:
@@ -502,7 +506,7 @@ async def voice_chat_speak_stream_handler(request: web.Request) -> web.Response:
     form.add_field("temperature", str(temperature))
     form.add_field("max_tokens", str(max_tokens))
     if system is not None:
-        form.add_field("system", system)
+        form.add_field("system", system + "\n" + JAPANESE_PROMPT)
     if history is not None:
         form.add_field("history", history)
 

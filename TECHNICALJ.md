@@ -171,7 +171,7 @@ aiohttp の WebSocket ハブ。最新フレームのみ保持し、新規視聴�
 `voice_chat_speak_stream_handler` は ttllm からの SSE `transcript` イベントを監視する。
 まず安価な正規表現 `_GUIDE_INTENT`（案内 / 行って / 連れて …）で移動・案内の意図を
 粗く判定し、該当時のみ ttllm `/chat` を抽出専用システムプロンプトで呼び、**行き先の
-地名だけ**（または `NONE`）を返させる。地名が返れば、投げっぱなしタスクで earth-bridge
+地名だけ**（または `該当なし`）を返させる。地名が返れば、投げっぱなしタスクで earth-bridge
 `/control {cmd:flyto, place}` を送り、`FLY_DISMISS_DELAY` 秒後に `{cmd:dismiss}` を送る。
 
 - 抽出は **バックグラウンドタスク**（`_spawn`）で走らせ、ナレーションのトークン
@@ -236,11 +236,12 @@ aiohttp の WebSocket ハブ。最新フレームのみ保持し、新規視聴�
 `query` が flyTo の検索語、`prompt` が ttllm への解説指示。stop 単位で
 `fly_seconds`/`dwell_seconds` を上書きできる。
 
-> **口調の注意**: `defaults.system` を渡すと ttllm 既定の人格プロンプト
-> （`server.py` の `SYSTEM_PROMPT` = コテコ／一人称コテコ／元気のいい女の子口調）を**上書き**する。
-> 同梱 `world.json` の `system` はコテコ人格＋ツアーガイド役割を両立させてあり、
-> `prompt` 側にも「ずんだもん口調」等の口調指定は入れていない（口調は `system` が一括で担当）。
-> 別人格にしたい場合は `system` をそのツアー JSON で差し替える。
+`japanese_prompt.txt` は音声会話とツアー解説の共通指示です。ツアーでは
+`defaults.system` の後に共通指示を追加します。生成時の温度は既定で 0.35 です。
+`start_all.sh` は EarthTourGuide 専用の llama-server に `japanese.gbnf` を渡し、
+出力を仮名、主に JIS 第1水準の漢字、数字、句読点などに制限します。
+地名抽出にも適用されるため、珍しい地名にはカタカナを使います。
+既存のツアーの検索語と Google Maps の出典表記は変更しません。
 
 ### 1 stop の処理シーケンス
 

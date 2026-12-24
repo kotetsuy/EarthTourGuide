@@ -34,6 +34,9 @@ from aiohttp import web
 PORT = 8003
 TOURS_DIR = Path(__file__).parent / "tours"
 
+JAPANESE_PROMPT = (Path(__file__).resolve().parents[1] / "japanese_prompt.txt").read_text(
+    encoding="utf-8"
+).strip()
 EARTH_BRIDGE_URL = os.getenv("EARTH_BRIDGE_URL", "http://localhost:8002")
 TTLLM_URL = os.getenv("TTLLM_URL", "http://localhost:8001")
 THREE_VRM_URL = os.getenv("THREE_VRM_URL", "http://localhost:8000")
@@ -46,8 +49,8 @@ DEFAULTS = {
     "speaker_id": 3,         # VOICEVOX 話者（3=ずんだもん ノーマル）
     "speech_buffer": 0.8,    # 発話見積りに足す余裕
     "max_tokens": 220,
-    "temperature": 0.7,
-    "system": None,          # 解説の system プロンプト（None なら ttllm 既定）
+    "temperature": 0.35,
+    "system": None,          # 解説の system プロンプト（日本語の共通指示に追加）
 }
 
 
@@ -210,12 +213,14 @@ class TourRunner:
         prompt = stop.get("prompt") or (
             f"{stop.get('name')} について観光ガイドとして2〜3文で解説して。")
         payload = {
-            "text": prompt,
+            "text": (
+                prompt + "\n上の内容だけを使い、自然な日本語の短い二文にまとめてください。"
+                "地名や単位も日本語で書き、書かれていない数字や逸話は加えないでください。"
+            ),
+            "system": ((cfg.get("system") or "") + "\n" + JAPANESE_PROMPT).strip(),
             "temperature": cfg["temperature"],
             "max_tokens": cfg["max_tokens"],
         }
-        if cfg.get("system"):
-            payload["system"] = cfg["system"]
         data = await self._post(s, f"{TTLLM_URL}/chat", payload, want_json=True)
         if isinstance(data, dict):
             return (data.get("reply") or "").strip() or None

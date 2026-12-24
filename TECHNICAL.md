@@ -177,7 +177,7 @@ Key points:
 `voice_chat_speak_stream_handler` watches the SSE `transcript` event from ttllm.
 A cheap regex pre-filter (`_GUIDE_INTENT`) checks for a move/guide intent
 (案内 / 行って / 連れて …); only then does it call ttllm `/chat` with an
-extraction-only system prompt that returns **just the place name** (or `NONE`).
+extraction-only system prompt that returns **just the place name** (or `該当なし`).
 If a place comes back, a fire-and-forget task POSTs `earth-bridge /control`
 `{cmd:flyto, place}` and, after `FLY_DISMISS_DELAY`s, `{cmd:dismiss}`.
 
@@ -246,12 +246,11 @@ three-vrm / voicevox); all state stays inside the tour service.
 `query` is the flyTo search term, `prompt` is the narration instruction to ttllm.
 `fly_seconds`/`dwell_seconds` can be overridden per stop.
 
-> **Tone note:** passing `defaults.system` **overrides** ttllm's default persona
-> prompt (`server.py`'s `SYSTEM_PROMPT` = Koteko / first-person "コテコ" / cheerful
-> energetic-girl tone). The bundled `world.json` `system` keeps the Koteko persona *and* the
-> tour-guide role, and the per-stop `prompt`s carry no tone directives (the tone
-> is owned entirely by `system`). Swap `system` in your own tour JSON for a
-> different persona.
+Voice replies and tour narration share `japanese_prompt.txt`. Tours append it to
+`defaults.system`. The default temperature is 0.35. The dedicated llama-server
+loads `japanese.gbnf` to limit generated text to kana, primarily JIS level 1 kanji,
+digits and punctuation. Destination extraction uses Japanese names or katakana.
+Configured Earth queries and Google Maps attribution remain unchanged.
 
 ### One stop's sequence
 
